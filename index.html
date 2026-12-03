@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mr. Bubbles CTF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=Rubik+Mono+One&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, playful club CTF with a straight face for the cases
+   IDEA a lake at dawn: bubbles rising off the water, blaze orange like a hunter's vest
+   PICTURE the challenge board itself, five cards on deep lake water, bubbles drifting up behind the title
+   COLOUR deep lake teal ground, bubble aqua, blaze orange accent for points and solves
+   TYPE Rubik Mono One for the name, Rubik for everything else
+   LAYOUT title band with score meter, then the board; selected challenge opens full width below it, phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#eef8f6,#0b2a2b);--ink:light-dark(#0c2324,#e6f6f3);--deep:light-dark(#0f3b3a,#061b1c);--card:light-dark(#ffffff,#123a3a);--line:light-dark(#c9e2de,#245453);--muted:light-dark(#4a6866,#9cc2bd);--aqua:light-dark(#1aa7a1,#7fe3dc);--blaze:#ff6a1a;--ok:light-dark(#0b8a5a,#5fe0a6);--bad:light-dark(#c4302b,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,52px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--deep);color:#e9fbf8;position:relative;overflow:hidden}
+header .wrap{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+#bub{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+h1{font:400 clamp(26px,4.2vw,46px)/1.08 "Rubik Mono One",Rubik,sans-serif;margin:0;letter-spacing:-.02em;text-wrap:balance}
+.sub{margin:10px 0 0;color:#a9dcd6;font-size:17px}
+.meter{min-width:220px;text-align:right}
+.score{font:800 clamp(34px,5vw,52px)/1 Rubik,sans-serif;color:var(--blaze);white-space:nowrap}
+.score small{font-size:18px;color:#a9dcd6;font-weight:500}
+.track{height:10px;background:#ffffff22;border-radius:6px;margin-top:10px;overflow:hidden}
+.fill{height:100%;background:var(--blaze);width:0;transition:width .5s}
+.meter p{margin:6px 0 0;color:#a9dcd6;font-size:14px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.ch{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;min-height:150px;transition:transform .15s,border-color .15s}
+.ch:hover{transform:translateY(-2px);border-color:var(--aqua)}
+.ch:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+.ch[aria-pressed=true]{border-color:var(--blaze);box-shadow:0 0 0 2px var(--blaze) inset}
+.ch .cat{font-size:13px;color:var(--aqua);font-weight:700}
+.ch .nm{font-weight:700;font-size:18px;line-height:1.2}
+.ch .pts{margin-top:auto;font-weight:800;font-size:22px;color:var(--blaze);white-space:nowrap}
+.ch.done{background:color-mix(in srgb,var(--ok) 12%,var(--card))}
+.ch.done .pts::after{content:" solved";font-size:14px;color:var(--ok);font-weight:700}
+.ch.soon{cursor:default;opacity:.6}
+.ch.soon:hover{transform:none;border-color:var(--line)}
+.ch.soon .pts{color:var(--muted);font-size:15px}
+#detail{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,32px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px}
+#detail[hidden]{display:none}
+#detail h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 4px;letter-spacing:-.02em}
+.meta{color:var(--muted);font-size:15px;margin:0 0 14px}
+.meta b{color:var(--blaze)}
+.desc p{margin:0 0 12px}
+.desc pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;margin:0 0 12px}
+.pic img{display:block;max-width:100%;width:100%;border-radius:12px;border:1px solid var(--line)}
+.pic p{font-size:13px;color:var(--muted);margin:8px 0 0}
+form{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+input[type=text]{flex:1 1 220px;font:16px Rubik,sans-serif;padding:12px 14px;min-height:48px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=text]:focus{outline:none;border-color:var(--aqua)}
+button.go,button.lite{font:700 16px Rubik,sans-serif;min-height:48px;padding:0 20px;border-radius:10px;border:0;cursor:pointer}
+.dl{display:inline-flex;align-items:center;text-decoration:none;font:700 16px Rubik,sans-serif;min-height:48px;padding:0 20px;border-radius:10px}
+button.go,.dl{background:var(--blaze);color:#1a0b02}
+button.go:focus-visible,button.lite:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+button.lite{background:transparent;color:var(--ink);border:2px solid var(--line)}
+#msg{min-height:26px;margin:10px 0 0;font-weight:700}
+#msg.ok{color:var(--ok)}
+#msg.bad{color:var(--bad)}
+.hints{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.hints h3{font-size:16px;margin:0 0 8px}
+.hint{display:flex;gap:10px;align-items:flex-start;margin:0 0 8px}
+.hint button{flex:none}
+.hint span{padding-top:12px}
+footer{color:var(--muted);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+#admin{margin-top:22px;background:var(--card);border:2px dashed var(--blaze);border-radius:14px;padding:18px}
+#admin[hidden]{display:none}
+#admin code{overflow-wrap:anywhere;display:block;margin-top:8px;font-size:14px}
+@media(max-width:1000px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#detail{grid-template-columns:minmax(0,1fr)}.pic{order:-1}}
+@media(max-width:600px){header .wrap{grid-template-columns:minmax(0,1fr)}.meter{text-align:left}.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.fill,.ch{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+<svg id="bub" aria-hidden="true"></svg>
+<div class="wrap">
+<div>
+<h1>Mr. Bubbles and Da Terty Point Buck's CTF Challenges</h1>
+<p class="sub">Five challenges. Pick one, find the flag, submit it.</p>
+</div>
+<div class="meter" aria-live="polite">
+<div class="score"><span id="sc">0</span> <small>/ <span id="tot">0</span> pts</small></div>
+<div class="track"><div class="fill" id="fill"></div></div>
+<p id="cnt">0 of 0 solved</p>
+</div>
+</div>
+</header>
+
+<main class="band">
+<div class="wrap">
+<div class="board" id="board" role="list"></div>
+
+<section id="detail" hidden aria-live="polite">
+<div>
+<h2 id="dTitle"></h2>
+<p class="meta" id="dMeta"></p>
+<div class="desc" id="dDesc"></div>
+<form id="ff" autocomplete="off">
+<label for="flag" class="sr" style="position:absolute;left:-9999px">Flag</label>
+<input type="text" id="flag" placeholder="flag{...}" spellcheck="false">
+<button class="go" type="submit">Submit flag</button>
+</form>
+<p id="msg"></p>
+<div class="hints" id="dHints"></div>
+</div>
+<div class="pic" id="dPic"></div>
+</section>
+
+<section id="admin" hidden>
+<strong>Flag hash helper</strong> (open with #admin). Type an answer to get the hash to paste into the CHALLENGES list.
+<form id="af"><input type="text" id="aIn" placeholder="Lake Tahoe"><button class="go" type="submit">Hash</button></form>
+<code id="aOut"></code>
+</section>
+</div>
+</main>
+
+<footer class="band">
+<div class="wrap">
+<span>Flags are checked in your browser against SHA-256 hashes. Progress is saved on this device only.</span>
+<button class="lite" id="reset" type="button">Reset progress</button>
+</div>
+</footer>
+
+<script>
+{
+/* ===== Edit challenges here =====
+   flags: SHA-256 hashes of accepted answers after normalizing
+   (lowercase, flag{ } removed, only letters and digits kept). Use #admin to generate.
+   soon: true shows a locked card until you fill it in. */
+function portal() {
+  const K = "role";
+  const getC = () => { try { const m = document.cookie.match(/(?:^|; )role=([^;]*)/); return m ? decodeURIComponent(m[1]) : null; } catch (e) { return null; } };
+  let usingCookie = true;
+  try { if (!getC()) document.cookie = "role=guest; path=/; SameSite=Lax"; if (!getC()) usingCookie = false; } catch (e) { usingCookie = false; }
+  const getL = () => { try { let v = localStorage.getItem(K); if (!v) { localStorage.setItem(K, "guest"); v = "guest"; } return v; } catch (e) { return "guest"; } };
+  const role = () => usingCookie ? getC() : getL();
+  $("pStat").textContent = "You are logged in as: " + role() + (usingCookie ? "" : " (stored in Local Storage on this host)");
+  $("pBtn").addEventListener("click", () => {
+    const r = role();
+    $("pStat").textContent = "You are logged in as: " + r;
+    if (r === "admin") { $("pOut").textContent = "Vault open: " + atob("ZmxhZ3tjMDBrMTNfbTBuc3Qzcn0="); $("pOut").style.color = "var(--ok)"; }
+    else { $("pOut").textContent = "Access denied. Admins only."; $("pOut").style.color = "var(--bad)"; }
+  });
+}
+const shop = (() => {
+  const sessions = {};
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const rid = () => [...crypto.getRandomValues(new Uint8Array(6))].map(x => x.toString(16).padStart(2, "0")).join("");
+  const reveal = () => String.fromCharCode(...[...atob("PDY7PSEobjlpBS4yaQU5ajY2biopaSc=")].map(c => c.charCodeAt(0) ^ 0x5a));
+  let current = null;
+  const api = {
+    newSession() { current = rid(); sessions[current] = {opened: false}; return current; },
+    get session() { return current; },
+    async openBox(id) {
+      const s = sessions[id];
+      if (!s) return {error: "Session not found. The box is gone."};
+      if (s.opened) return {error: "This box was already observed. The wave function has collapsed."};
+      await sleep(300 + Math.random() * 200); /* observing the cat... */
+      s.opened = true; delete sessions[id];
+      return Math.random() < 0.02
+        ? {cat: "dead", message: "The cat is dead. Inside the box you find a note.", flag: reveal()}
+        : {cat: "alive", message: "The cat is alive and purring.", flag: "flag{the_cat_is_alive}"};
+    }
+  };
+  api.newSession();
+  return api;
+})();
+window.shop = shop;
+function shopUI() {
+  const show = () => { $("sId").textContent = shop.session; };
+  show();
+  $("sNew").addEventListener("click", () => { shop.newSession(); show(); $("sOut").textContent = ""; });
+  $("sOpen").addEventListener("click", async () => {
+    const b = $("sOpen"); b.disabled = true; $("sOut").style.color = "var(--ink)"; $("sOut").textContent = "Observing the cat...";
+    const r = await shop.openBox(shop.session);
+    $("sOut").textContent = r.error ? r.error : r.message + " " + r.flag;
+    $("sOut").style.color = r.error ? "var(--bad)" : r.cat === "dead" ? "var(--ok)" : "var(--ink)";
+    b.disabled = false;
+  });
+}
+const IMG1 = "files/hideout.jpg";
+const CHALLENGES = [
+ {id:"c2", title:"Double Wrapped", cat:"Crypto", pts:100,
+  desc:`<p>We intercepted this message. Whoever sent it wrapped it twice before sending.</p>
+<pre>c3ludHt5bmxyZWZfeXZ4cl9uYV9iYXZiYX0=</pre>
+<p><strong>Flag format:</strong> flag{...}</p>`,
+  flags:["7046c85dc8889de0b304acbbb033f19d71d41fc72e152ead781e2ed6cd77fc30"],
+  hints:["That = at the end is a big clue about the outer layer.","Once you see synt{, think of the number 13."]},
+ {id:"c3", title:"Cookie Jar", cat:"Web", pts:100,
+  desc:`<p>Only admins can open the vault below. You're not an admin... yet.</p>
+<div id="portal" style="border:2px solid var(--line);border-radius:12px;padding:16px;margin:0 0 12px">
+<strong>Vault access portal</strong>
+<p id="pStat" style="margin:6px 0 10px">Checking your access level...</p>
+<button class="lite" type="button" id="pBtn">Open the vault</button>
+<p id="pOut" style="margin:10px 0 0;font-weight:700"></p></div>
+<p><strong>Flag format:</strong> flag{...}</p>`,
+  render: portal,
+  flags:["e9c7a75625d00f6f7e28759be2872d7446eb6d380008240d576dfd382ffef766"],
+  hints:["Where does a website remember who you are between page loads?","Open DevTools, go to the Application tab, and look at Cookies."]},
+ {id:"c4", title:"Say Cheese", cat:"Forensics", pts:100,
+  file:"files/vacation_pic_042.jpg", fileName:"vacation_pic_042.jpg",
+  desc:`<p>A friend sent over this vacation photo. The sunset is nice, but the flag isn't anywhere in the picture itself.</p>
+<p><strong>Flag format:</strong> flag{...}</p>`,
+  flags:["e6473b27c1b33356aeebea258283e66a7b6cb5776c3c7f9752a5bbdb0bb7ada5"],
+  hints:["Photos carry extra information about the camera and the person who took them.","Run exiftool on it, or drop it into an online EXIF viewer."]},
+ {id:"c5", title:"Schrödinger's Box", cat:"Mystery", pts:150,
+  desc:`<p>Welcome to Schrödinger's Pet Supply. Every customer gets exactly one mystery box. Open it and find out whether the cat inside is alive or dead. Once a box is observed, the shop deletes your session, so there's no second look.</p>
+<div id="shopUI" style="border:2px solid var(--line);border-radius:12px;padding:16px;margin:0 0 12px">
+<strong>Mystery Box, $0.00</strong>
+<p style="margin:6px 0 10px;font-size:14px;color:var(--muted)">Session: <code id="sId"></code></p>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="go" type="button" id="sOpen">Open the box</button><button class="lite" type="button" id="sNew">Get a new box</button></div>
+<p id="sOut" style="margin:10px 0 0;font-weight:700"></p></div>
+<p><strong>Flag format:</strong> flag{...}</p>`,
+  render: shopUI,
+  flags:["6911f2f1af0395728a4543d841f038c38621d9ec8951a6742fec0ec86c2601e3"],
+  hints:["The button waits for one answer before letting you click again. Does the shop's API wait?","Open the DevTools console and look at window.shop. What happens if you call shop.openBox(shop.session) many times at once with Promise.all?"]},
+ {id:"c1", title:"The California Killer", cat:"OSINT", pts:150,
+  img:IMG1, imgNote:"Found hanging over the suspect's desk.",
+  desc:`<p>Police have been tracking a notorious serial killer across California for years. After finally locating his hideout, they got into his computer and accessed his files, which the lead investigator noted was remarkably easy because the suspect's software was badly outdated. The hideout was bleak, with one exception: the painting shown here, which hung over his desk.</p>
+<p>On the suspect's computer, police found a document containing a list of dates and strings:</p>
+<pre>10/2014    9qdywxznr
+09/2018    9qjwwcbxw
+11/2020    9q3qfj1ww
+09/2024    9qe81erz8</pre>
+<p>Each date matches the month of a confirmed kill, and investigators believe the strings point to where those murders took place. At the very bottom of the document, the killer wrote a single number: 26</p>
+<p>Decode the strings and figure out where the killer will strike next.</p>
+<p><strong>Flag format:</strong> the name of the location, for example flag{Death Valley}</p>`,
+  flags:["3ff74a580f8b39f039822455e92c2ef25658229622f16dc0f9918222c0be4900","8eb8369209ef770a6fa0cae9a117f623bd09b4753cd854173cf1d2fc5aa98e8a"],
+  hints:["Those strings are a common way to encode a location.","Look at the painting again. What's the most famous fruit in that garden?"]}
+];
+
+const KEY = "mbtpb-ctf";
+let state = {solved:{}, hints:{}};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.solved) state = s; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => s.trim().toLowerCase().replace(/^flag\{/, "").replace(/\}$/, "").replace(/[^a-z0-9]/g, "");
+async function sha(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+let cur = null;
+
+function score() {
+  const live = CHALLENGES.filter(c => !c.soon);
+  const tot = live.reduce((a, c) => a + c.pts, 0);
+  const got = live.filter(c => state.solved[c.id]).reduce((a, c) => a + c.pts, 0);
+  const n = live.filter(c => state.solved[c.id]).length;
+  $("sc").textContent = got; $("tot").textContent = tot;
+  $("fill").style.width = tot ? (got / tot * 100) + "%" : "0";
+  $("cnt").textContent = n + " of " + live.length + " solved" + (CHALLENGES.length > live.length ? ", " + (CHALLENGES.length - live.length) + " coming soon" : "");
+}
+
+function board() {
+  $("board").innerHTML = CHALLENGES.map(c => `<button class="ch${c.soon ? " soon" : ""}${state.solved[c.id] ? " done" : ""}" role="listitem" data-id="${esc(c.id)}" aria-pressed="${cur === c.id}"${c.soon ? ' aria-disabled="true"' : ""}>
+<span class="cat">${esc(c.cat)}</span><span class="nm">${esc(c.title)}</span>
+<span class="pts">${c.soon ? "Not released yet" : esc(c.pts) + " pts"}</span></button>`).join("");
+  score();
+}
+
+function open(id) {
+  const c = CHALLENGES.find(x => x.id === id);
+  if (!c || c.soon) return;
+  cur = id; board();
+  $("detail").hidden = false;
+  $("dTitle").textContent = c.title;
+  $("dMeta").innerHTML = esc(c.cat) + " · <b>" + esc(c.pts) + " pts</b>" + (state.solved[id] ? " · solved" : "");
+  $("dDesc").innerHTML = c.desc;
+  $("dPic").innerHTML = c.img ? `<img src="${c.img}" alt="Painting of a lush garden full of animals, with two figures beneath a fruit tree"><p>${esc(c.imgNote || "")} Right click to save it.</p>` : "";
+  if (c.file) $("dPic").innerHTML = `<a class="go dl" href="${c.file}" download="${esc(c.fileName)}">Download ${esc(c.fileName)}</a><p>If the download is blocked, open the link in a new tab and save it from there.</p>`;
+  if (c.render) c.render();
+  $("flag").value = ""; $("msg").textContent = ""; $("msg").className = "";
+  const used = state.hints[id] || 0;
+  $("dHints").innerHTML = (c.hints || []).length ? "<h3>Hints</h3>" + c.hints.map((h, i) => i < used
+    ? `<div class="hint"><span>${i + 1}. ${esc(h)}</span></div>`
+    : i === used ? `<div class="hint"><button class="lite" type="button" data-h="${i}">Show hint ${i + 1}</button></div>` : "").join("") : "";
+  $("detail").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+}
+
+$("board").addEventListener("click", e => { const b = e.target.closest(".ch"); if (b) open(b.dataset.id); });
+$("dHints").addEventListener("click", e => {
+  const b = e.target.closest("[data-h]"); if (!b) return;
+  state.hints[cur] = +b.dataset.h + 1; save(); open(cur);
+});
+$("ff").addEventListener("submit", async e => {
+  e.preventDefault();
+  const c = CHALLENGES.find(x => x.id === cur); const v = norm($("flag").value);
+  if (!c || !v) return;
+  let ok = false;
+  try { ok = c.flags.includes(await sha(v)); } catch (err) { $("msg").textContent = "This browser can't check flags here."; $("msg").className = "bad"; return; }
+  if (ok) {
+    state.solved[c.id] = true; save(); board();
+    $("msg").textContent = "Correct. +" + c.pts + " points."; $("msg").className = "ok";
+    $("dMeta").innerHTML = esc(c.cat) + " · <b>" + esc(c.pts) + " pts</b> · solved";
+  } else { $("msg").textContent = "Not quite. Keep digging."; $("msg").className = "bad"; }
+});
+$("reset").addEventListener("click", () => {
+  const b = $("reset");
+  if (b.dataset.arm) { state = {solved:{}, hints:{}}; save(); b.textContent = "Reset progress"; delete b.dataset.arm; if (cur) open(cur); else board(); }
+  else { b.dataset.arm = 1; b.textContent = "Click again to confirm"; setTimeout(() => { b.textContent = "Reset progress"; delete b.dataset.arm; }, 3000); }
+});
+const route = () => { $("admin").hidden = location.hash !== "#admin"; };
+addEventListener("hashchange", route); route();
+$("af").addEventListener("submit", async e => { e.preventDefault(); const v = norm($("aIn").value); $("aOut").textContent = v ? v + " → " + await sha(v) : ""; });
+
+/* rising bubbles behind the title */
+const svg = $("bub");
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const drawB = () => {
+  const W = svg.clientWidth, H = svg.clientHeight; seed = 7; let out = "";
+  const n = Math.round(W / 28);
+  for (let i = 0; i < n; i++) {
+    const r = 3 + rnd() * 16, x = rnd() * W, y = rnd() * H, d = (6 + rnd() * 8).toFixed(1);
+    out += `<g opacity="${(.25 + rnd() * .35).toFixed(2)}"><circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="none" stroke="#7fe3dc" stroke-width="1.5"/><circle cx="${(x - r * .35).toFixed(0)}" cy="${(y - r * .35).toFixed(0)}" r="${(r * .22).toFixed(1)}" fill="#e9fbf8"/>`
+      + (matchMedia("(prefers-reduced-motion: reduce)").matches ? "" : `<animateTransform attributeName="transform" type="translate" values="0 ${H * .4};0 ${-H * .6}" dur="${d}s" begin="-${(rnd() * 8).toFixed(1)}s" repeatCount="indefinite"/>`) + "</g>";
+  }
+  svg.innerHTML = out;
+};
+const ro = new ResizeObserver(drawB); ro.observe(svg);
+
+board();
+}
+</script>
+</body>
+</html>
